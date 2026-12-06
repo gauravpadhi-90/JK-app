@@ -20,7 +20,7 @@ Jaisvi and Kayra's growth app.
 ## Building
 
 - `npm install`, `npm test`, `npm run build` (site in `dist/`), `npm run build:preview` (one-file preview).
-- On every push to `main`, GitHub Actions publishes the site to GitHub Pages; when `android-tv/` changes, it builds the TV app and puts it on the Releases page and at `https://gauravpadhi-90.github.io/JK-app/tv.apk`.
+- On every push to `main`, GitHub Actions builds the site and puts it on the `gh-pages` branch, which GitHub Pages serves at `https://gauravpadhi-90.github.io/JK-app/`. When `android-tv/` changes, it builds the TV app, puts it on the Releases page, and the site serves the newest one at `https://gauravpadhi-90.github.io/JK-app/tv.apk`.
 
 ## Installing on the TV box
 
