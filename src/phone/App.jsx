@@ -10,6 +10,7 @@ import { Settings } from './Settings.jsx';
 import { Remote } from './Remote.jsx';
 import { PinGate } from './PinPad.jsx';
 import { ToastHost, Loading } from './ui.jsx';
+import { errorHint } from '../lib/errors.js';
 
 const REMOTE_KEY = 'jk-remote-mode';
 
@@ -61,7 +62,7 @@ function Linked({ onOpenTv }) {
     setGate({ fn, title });
   };
 
-  if (familyError) return <Loading text="Could not reach the family's data. Check the internet, then reopen the app." />;
+  if (familyError) return <Loading text={`Could not reach the family's data. ${errorHint(familyError)}`} />;
   if (family === undefined) return <Loading />;
   if (family === null) return <Loading text="This family was not found. Unlink this phone in Settings or ask for a new code." />;
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { createFamily, startPairing, isPreviewData } from '../store/api.js';
 import { DEFAULT_KIDS } from '../lib/plan.js';
 import { PinPad } from './PinPad.jsx';
+import { errorHint } from '../lib/errors.js';
 
 export function Welcome() {
   const [mode, setMode] = useState(null);
@@ -110,7 +111,7 @@ function CreateFamily({ onBack }) {
           try {
             await createFamily({ deviceName: name.trim(), pin: p, kids: kids.map((k) => ({ ...k, name: k.name.trim() })) });
           } catch (e) {
-            setError(e.message || String(e));
+            setError(`Could not create the family. ${errorHint(e)}`);
             setBusy(false);
           }
         }}
@@ -152,7 +153,7 @@ function JoinFamily({ onBack }) {
               try {
                 setPairing(await startPairing('phone', name.trim()));
               } catch (e) {
-                setError('Could not get a code. Check the internet and try again.');
+                setError(`Could not get a code. ${errorHint(e)}`);
               }
             }}
           >

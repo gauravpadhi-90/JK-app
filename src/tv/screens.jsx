@@ -4,6 +4,7 @@ import { fmtTime } from '../lib/dates.js';
 import { isTicked, screensOffFor, isFamilyDay, currentVerse, practiceDone } from '../lib/plan.js';
 import { speak } from '../lib/speech.js';
 import { useBack, useAutoFocus } from './focus.js';
+import { errorHint } from '../lib/errors.js';
 
 export function TvAvatar({ kid, size = 64 }) {
   return (
@@ -51,7 +52,7 @@ export function Pair() {
         } else current.stop();
       } catch (e) {
         if (!alive) return;
-        setError('Could not get a code. Check the internet. Trying again…');
+        setError(`Could not get a code. ${errorHint(e)} Trying again…`);
         retry = setTimeout(begin, 15000);
       }
     };

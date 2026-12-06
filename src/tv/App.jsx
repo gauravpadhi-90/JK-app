@@ -8,6 +8,7 @@ import { Pair, Pick, Locked, Home, Rest, Celebrate } from './screens.jsx';
 import { ShlokaScreen } from './Shloka.jsx';
 import { MemoryGame } from './Memory.jsx';
 import { Meditation, Chanting } from './Practice.jsx';
+import { errorHint } from '../lib/errors.js';
 
 const W = 1280;
 const H = 720;
@@ -147,7 +148,7 @@ function Linked() {
     return () => clearInterval(t);
   }, []);
 
-  if (familyError) return <Message title="No internet?" text="The TV could not reach the family's data. It will try again." />;
+  if (familyError) return <Message title="Can't reach the family's data" text={errorHint(familyError)} />;
   if (family === undefined) return <Message title="Loading…" text="" />;
   if (family === null) return <Lost />;
   if (night) return <Rest kind="night" />;
