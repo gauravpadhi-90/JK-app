@@ -40,5 +40,5 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "jk-tv-${V}.apk"
           gh release create "tv-v${V}" "jk-tv-${V}.apk" \
             --title "J & K TV app ${V}" \
-            --notes "Install it on the Airtel Xstream box with the Downloader app: https://gauravpadhi-90.github.io/jk-app/tv.apk" \
+            --notes "Install it on the Airtel Xstream box with the Downloader app: https://gauravpadhi-90.github.io/JK-app/tv.apk" \
             --latest

@@ -4,4 +4,4 @@
 export const firebaseConfig = null;
 
 // Where the app is published (GitHub Pages).
-export const APP_URL = 'https://gauravpadhi-90.github.io/jk-app/';
+export const APP_URL = 'https://gauravpadhi-90.github.io/JK-app/';

@@ -20,12 +20,12 @@ Jaisvi and Kayra's growth app.
 ## Building
 
 - `npm install`, `npm test`, `npm run build` (site in `dist/`), `npm run build:preview` (one-file preview).
-- On every push to `main`, GitHub Actions publishes the site to GitHub Pages; when `android-tv/` changes, it builds the TV app and puts it on the Releases page and at `https://gauravpadhi-90.github.io/jk-app/tv.apk`.
+- On every push to `main`, GitHub Actions publishes the site to GitHub Pages; when `android-tv/` changes, it builds the TV app and puts it on the Releases page and at `https://gauravpadhi-90.github.io/JK-app/tv.apk`.
 
 ## Installing on the TV box
 
 1. On the Xstream box, install **Downloader by AFTVnews** from the Play Store.
-2. Open it, type `gauravpadhi-90.github.io/jk-app/tv.apk`, and allow it to install apps when asked.
+2. Open it, type `gauravpadhi-90.github.io/JK-app/tv.apk`, and allow it to install apps when asked.
 3. Open **J & K**. It shows a 6-number code; type it on a grown-up's phone under Settings › Link a TV or phone.
 
 The TV app's signing key (`android-tv/app/release.keystore`) is kept here so every new build installs over the old one.

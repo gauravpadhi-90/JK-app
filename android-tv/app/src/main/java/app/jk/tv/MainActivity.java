@@ -26,7 +26,7 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
 
-    private static final String APP_URL = "https://gauravpadhi-90.github.io/jk-app/tv.html";
+    private static final String APP_URL = "https://gauravpadhi-90.github.io/JK-app/tv.html";
 
     private WebView web;
     private TextToSpeech tts;

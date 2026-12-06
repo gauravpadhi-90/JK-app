@@ -5,7 +5,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig(({ mode }) => {
   const preview = mode === 'preview';
   return {
-    base: preview ? './' : '/jk-app/',
+    base: preview ? './' : '/JK-app/',
     plugins: [preact(), ...(preview ? [viteSingleFile()] : [])],
     define: { __PREVIEW__: JSON.stringify(preview) },
     build: {
