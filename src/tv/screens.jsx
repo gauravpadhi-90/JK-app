@@ -39,7 +39,9 @@ export function Pair() {
   useEffect(() => {
     let current = null;
     let alive = true;
+    let retry = null;
     const begin = async () => {
+      clearTimeout(retry);
       try {
         current && current.stop();
         current = await startPairing('tv', 'TV');
@@ -48,14 +50,18 @@ export function Pair() {
           setError('');
         } else current.stop();
       } catch (e) {
-        if (alive) setError('Could not get a code. Check the internet. Trying again…');
+        if (!alive) return;
+        setError('Could not get a code. Check the internet. Trying again…');
+        retry = setTimeout(begin, 15000);
       }
     };
     begin();
+    // A fresh code every 10 minutes.
     const t = setInterval(begin, 10 * 60 * 1000);
     return () => {
       alive = false;
       clearInterval(t);
+      clearTimeout(retry);
       current && current.stop();
     };
   }, []);

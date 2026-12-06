@@ -31,16 +31,22 @@ export function isPreviewData() {
 
 // ---------- this device ----------
 
+// Kept in memory too, for browsers that block storage (then it lasts one visit).
+let memoryDevice = null;
+
 export function getDevice() {
   try {
-    return JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null') || {};
+    const saved = JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null');
+    if (saved) return saved;
   } catch (e) {
-    return {};
+    /* storage blocked */
   }
+  return memoryDevice || {};
 }
 
 export function setDevice(patch) {
   const next = { ...getDevice(), ...patch };
+  memoryDevice = next;
   try {
     localStorage.setItem(DEVICE_KEY, JSON.stringify(next));
   } catch (e) {
@@ -51,6 +57,7 @@ export function setDevice(patch) {
 }
 
 export function forgetDevice() {
+  memoryDevice = null;
   try {
     localStorage.removeItem(DEVICE_KEY);
   } catch (e) {

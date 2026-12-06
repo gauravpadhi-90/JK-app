@@ -2,7 +2,7 @@
 // Recordings are kept small so each fits in one database document.
 
 export const MAX_RECORD_SECONDS = 90;
-export const MAX_AUDIO_BYTES = 700 * 1024;
+export const MAX_AUDIO_BYTES = 650 * 1024;
 
 function pickMime() {
   const options = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
@@ -68,7 +68,7 @@ export async function startRecording() {
 /** Read an audio file chosen from the phone. */
 export async function readAudioFile(file) {
   if (file.size > MAX_AUDIO_BYTES) {
-    throw new Error(`That recording is too big (${Math.round(file.size / 1024)} KB). Please keep it under 700 KB, about one minute.`);
+    throw new Error(`That recording is too big (${Math.round(file.size / 1024)} KB). Please keep it under 650 KB, about one minute.`);
   }
   const data = await blobToDataUrl(file);
   const seconds = await new Promise((resolve) => {
