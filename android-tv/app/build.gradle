@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'app.jk.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.jk.tv'
+        minSdk 24
+        targetSdk 34
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    signingConfigs {
+        release {
+            // A fixed key so each new build installs over the old one on the TV box.
+            storeFile file('release.keystore')
+            storeType 'pkcs12'
+            storePassword 'jk-tv-family-key'
+            keyAlias 'jktv'
+            keyPassword 'jk-tv-family-key'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

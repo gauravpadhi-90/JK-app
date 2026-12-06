@@ -1,0 +1,44 @@
+name: Build the TV app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-tv/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-tv
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build the APK
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Publish it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.0.${GITHUB_RUN_NUMBER}"
+          cp app/build/outputs/apk/release/app-release.apk "jk-tv-${V}.apk"
+          gh release create "tv-v${V}" "jk-tv-${V}.apk" \
+            --title "J & K TV app ${V}" \
+            --notes "Install it on the Airtel Xstream box with the Downloader app: https://gauravpadhi-90.github.io/jk-app/tv.apk" \
+            --latest

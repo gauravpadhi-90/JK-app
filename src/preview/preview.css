@@ -1,0 +1,108 @@
+.pv-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: #2a2350;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  flex-wrap: wrap;
+}
+
+.pv-note {
+  font-size: 13px;
+  opacity: 0.8;
+  flex: 1;
+}
+
+.pv-switch {
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.pv-switch button {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.pv-switch button.on {
+  background: #fff;
+  color: #2a2350;
+}
+
+.pv.wide .pv-body {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  padding: 0 18px;
+}
+
+.pv.wide .pv-phone {
+  width: 430px;
+  flex: none;
+  height: calc(100vh - 52px);
+  overflow: auto;
+  position: relative;
+  transform: translateZ(0);
+  border-left: 1px solid #eadfcd;
+  border-right: 1px solid #eadfcd;
+}
+
+.pv.wide .pv-phone .tabbar,
+.pv.wide .pv-phone .sheet-back,
+.pv.wide .pv-phone .remote,
+.pv.wide .pv-phone .toast {
+  position: absolute;
+}
+
+.pv.wide .pv-phone .tabbar {
+  position: sticky;
+  bottom: 0;
+}
+
+.pv.wide .pv-tv {
+  flex: 1;
+  min-width: 0;
+  padding-top: 18px;
+}
+
+.pv-tv-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #120e2e;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+.pv:not(.wide) .pv-tv {
+  padding: 12px;
+}
+
+.pv:not(.wide) .pv-tv-frame {
+  border-radius: 10px;
+}
+
+.pv-hint {
+  font-size: 13px;
+  color: #6a6488;
+  text-align: center;
+}
+
+.pv:not(.wide) .pv-note {
+  display: none;
+}
+
+.pv:not(.wide) .pv-bar b {
+  flex: 1;
+}
