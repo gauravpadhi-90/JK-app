@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { startPairing } from '../store/api.js';
 import { fmtTime } from '../lib/dates.js';
 import { isTicked, screensOffFor, isFamilyDay, currentVerse, practiceDone } from '../lib/plan.js';
+import { poseFor } from '../lib/yoga.js';
+import { poseFigure } from './Yoga.jsx';
 import { speak } from '../lib/speech.js';
 import { useBack, useAutoFocus } from './focus.js';
 import { errorHint } from '../lib/errors.js';
@@ -115,34 +117,61 @@ export function Pick({ family, day, clock, onPick, statusOf }) {
   );
 }
 
-export function Locked({ kid, tasks, day, onBack }) {
+function lockedLine(kid, missing, pose) {
+  const yoga = missing.find((t) => t.tv === 'yoga');
+  const others = missing.filter((t) => t.tv !== 'yoga').map((t) => t.title.toLowerCase());
+  let line = `Hi ${kid.name}! `;
+  if (yoga) line += `Time for today's yoga pose, ${pose.name}. Press OK to start. `;
+  if (others.length) line += `${yoga ? 'And a' : 'A'} grown-up ticks your ${listWords(others)}. `;
+  return line + 'Then your TV opens.';
+}
+
+export function Locked({ kid, tasks, day, clock, onBack, onYoga }) {
   useBack(onBack);
   useAutoFocus([]);
+  const pose = poseFor(clock.date);
   const missing = tasks.filter((t) => !isTicked(day, kid.id, t.id));
+  const yogaWaiting = missing.some((t) => t.tv === 'yoga');
   useEffect(() => {
-    if (missing.length) speak(`Hi ${kid.name}! First, finish ${listWords(missing.map((t) => t.title.toLowerCase()))}. Then the TV opens.`);
+    if (missing.length) speak(lockedLine(kid, missing, pose));
   }, []);
   return (
     <div class="tv-screen">
       <TopBar kid={kid} right={<div class="tv-pill">🔒 TV opens after these</div>} />
       <h1 class="tv-h1" style={{ marginTop: '18px' }}>
-        First, finish these
+        {missing.length === 1 ? 'One more thing first' : 'First, finish these'}
       </h1>
       <div class="tv-tasks">
         {tasks.map((t) => {
           const done = isTicked(day, kid.id, t.id);
+          if (t.tv === 'yoga') {
+            return (
+              <button
+                key={t.id}
+                class={'tv-task yoga-task' + (done ? ' done' : '')}
+                data-focus
+                data-autofocus={done ? undefined : ''}
+                onClick={() => !done && onYoga()}
+              >
+                {done && <div class="tick">✓</div>}
+                <div class="fig" dangerouslySetInnerHTML={{ __html: poseFigure(pose, kid) }} />
+                <div class="lb">{done ? 'Yoga done!' : `Yoga: ${pose.name}`}</div>
+                {!done && <div class="go">▶ Press OK to start</div>}
+              </button>
+            );
+          }
           return (
             <div key={t.id} class={'tv-task' + (done ? ' done' : '')}>
               {done && <div class="tick">✓</div>}
               <div class="ic">{t.emoji}</div>
               <div class="lb">{t.title}</div>
+              {!done && <div class="sm">A grown-up ticks it</div>}
             </div>
           );
         })}
       </div>
-      <div class="tv-foot">A grown-up ticks them on the phone. Then your TV opens!</div>
-      <div class="tv-row" style={{ marginTop: '20px' }}>
-        <button class="tv-btn soft" data-focus data-autofocus onClick={onBack}>
+      <div class="tv-row" style={{ marginTop: 'auto' }}>
+        <button class="tv-btn soft" data-focus data-autofocus={yogaWaiting ? undefined : ''} onClick={onBack}>
           ↩ Back
         </button>
       </div>
@@ -163,7 +192,7 @@ export function Celebrate({ kid }) {
   );
 }
 
-export function Home({ kid, family, day, shlokas, clock, minutesLeft, onOpen, onBack }) {
+export function Home({ kid, family, day, shlokas, clock, minutesLeft, yogaTask, onOpen, onBack }) {
   useBack(onBack);
   useAutoFocus([kid.id]);
   useEffect(() => {
@@ -176,7 +205,7 @@ export function Home({ kid, family, day, shlokas, clock, minutesLeft, onOpen, on
   return (
     <div class="tv-screen">
       <TopBar kid={kid} right={<div class="tv-pill">⏳ {minutesLeft} min left today</div>} />
-      <div class="tv-tiles">
+      <div class={'tv-tiles' + (2 + (yogaTask ? 1 : 0) + kinds.length > 3 ? ' many' : '')}>
         <button class="tv-tile g-orange" data-focus data-autofocus onClick={() => onOpen('shloka')}>
           {day?.shloka?.[kid.id]?.plays ? <div class="done-badge">✓</div> : null}
           <div class="ic">🕉️</div>
@@ -189,6 +218,14 @@ export function Home({ kid, family, day, shlokas, clock, minutesLeft, onOpen, on
           <div class="lb">Memory</div>
           <div class="sm">{level} pictures</div>
         </button>
+        {yogaTask && (
+          <button class="tv-tile g-green" data-focus onClick={() => onOpen('yoga')}>
+            {isTicked(day, kid.id, yogaTask.id) ? <div class="done-badge">✓</div> : null}
+            <div class="ic">🧘</div>
+            <div class="lb">Yoga</div>
+            <div class="sm">{poseFor(clock.date).name}</div>
+          </button>
+        )}
         {kinds.map((k) => (
           <button key={k} class={'tv-tile ' + (k === 'meditation' ? 'g-purple' : 'g-gold')} data-focus onClick={() => onOpen(k)}>
             {practiceDone(day, kid.id, k) ? <div class="done-badge">✓</div> : null}

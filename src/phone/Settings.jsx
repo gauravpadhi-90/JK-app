@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { claimPairing, getDevice, setDevice, saveFamily, changePin, forgetDevice, watchDevices, noteDevice, isPreviewData } from '../store/api.js';
 import { useWatch } from '../shared/hooks.js';
-import { ALL_DAYS } from '../lib/plan.js';
+import { ALL_DAYS, WHEN, whenLabel } from '../lib/plan.js';
 import { dayName, prettyDate } from '../lib/dates.js';
 import { shortId } from '../lib/ids.js';
 import { Sheet, Days, EmojiPick, toast } from './ui.jsx';
@@ -119,8 +119,8 @@ function Girls({ family }) {
           <div class="grow">
             <b>{k.name}</b>
             <div class="muted small">
-              Daily: {k.practice === 'meditation' ? 'meditation' : k.practice === 'chanting' ? 'chanting' : k.practice === 'both' ? 'meditation and chanting' : 'nothing extra'} · memory level{' '}
-              {family.memory?.[k.id]?.missing?.level ?? k.memoryStart}
+              On the TV daily: {k.practice === 'meditation' ? 'meditation' : k.practice === 'chanting' ? 'chanting' : k.practice === 'both' ? 'meditation and chanting' : 'shloka and games'} · memory level{' '}
+              {family.memory?.[k.id]?.missing?.level ?? k.memoryStart} · {k.worksheet === 'little' ? 'younger' : 'older'} worksheet
             </div>
           </div>
           <button class="btn small" onClick={() => setEdit(i)}>
@@ -138,6 +138,7 @@ function EditGirl({ family, index, onClose }) {
   const [name, setName] = useState(kid.name);
   const [emoji, setEmoji] = useState(kid.emoji);
   const [practice, setPractice] = useState(kid.practice || 'none');
+  const [sheet, setSheet] = useState(kid.worksheet || 'big');
   const [level, setLevel] = useState(family.memory?.[kid.id]?.missing?.level ?? kid.memoryStart ?? 3);
   const [extra, setExtra] = useState(kid.lookExtra || 0);
   return (
@@ -151,12 +152,19 @@ function EditGirl({ family, index, onClose }) {
         <EmojiPick value={emoji} onChange={setEmoji} />
       </div>
       <label class="field">
-        <span>Every day she does</span>
+        <span>Also on the TV every day (the morning meditation is a task)</span>
         <select value={practice} onChange={(e) => setPractice(e.currentTarget.value)}>
-          <option value="meditation">Meditation</option>
           <option value="chanting">Chanting (Gayatri and her shlokas)</option>
+          <option value="meditation">Meditation with a bell</option>
           <option value="both">Both</option>
-          <option value="none">Neither</option>
+          <option value="none">Nothing extra</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Worksheet page</span>
+        <select value={sheet} onChange={(e) => setSheet(e.currentTarget.value)}>
+          <option value="big">Older: name or numbers, bigger maze, counting, patterns</option>
+          <option value="little">Younger: capital letters, small maze, matching, colouring</option>
         </select>
       </label>
       <label class="field">
@@ -175,7 +183,7 @@ function EditGirl({ family, index, onClose }) {
           class="btn primary"
           disabled={!name.trim()}
           onClick={async () => {
-            const kids = family.kids.map((k, i) => (i === index ? { ...k, name: name.trim(), emoji, practice, lookExtra: Math.max(0, Math.min(5, extra || 0)) } : k));
+            const kids = family.kids.map((k, i) => (i === index ? { ...k, name: name.trim(), emoji, practice, worksheet: sheet, lookExtra: Math.max(0, Math.min(5, extra || 0)) } : k));
             const lv = Math.max(2, Math.min(12, Math.round(level || 3)));
             await saveFamily({ kids, memory: { [kid.id]: { missing: { level: lv } } } });
             toast('Saved');
@@ -197,13 +205,13 @@ function Tasks({ family }) {
   return (
     <div class="card">
       <div class="row">
-        <h2 class="grow">Offline tasks</h2>
+        <h2 class="grow">Daily tasks</h2>
         <button class="btn small primary" onClick={() => setEdit('new')}>
           + Add
         </button>
       </div>
       <p class="muted small" style={{ marginTop: '0px' }}>
-        Tasks with 🔑 must be ticked before the TV app opens for that girl.
+        Tasks with 🔑 must be done before the TV app opens for that girl. The yoga pose is done on the TV, which ticks it; the others are ticked here.
       </p>
       {tasks.map((t, i) => (
         <div key={t.id} class="row" style={{ padding: '6px 0', borderTop: '1px solid #f3ece1' }}>
@@ -213,7 +221,7 @@ function Tasks({ family }) {
               {t.title} {t.unlocks ? '🔑' : ''}
             </b>
             <div class="muted small">
-              {kids.filter((k) => (t.kids || []).includes(k.id)).map((k) => k.name).join(' and ') || 'nobody'} · {daysText(t.days)}
+              {kids.filter((k) => (t.kids || []).includes(k.id)).map((k) => k.name).join(' and ') || 'nobody'} · {daysText(t.days)} · {t.tv === 'yoga' ? 'on the TV' : whenLabel(t.when).toLowerCase()}
             </div>
           </div>
           <button class="btn small" onClick={() => setEdit(i)}>
@@ -234,6 +242,7 @@ function EditTask({ family, index, onClose }) {
   const [kids, setKids] = useState(t.kids || []);
   const [days, setDays] = useState(t.days || ALL_DAYS);
   const [unlocks, setUnlocks] = useState(!!t.unlocks);
+  const [when, setWhen] = useState(t.when || 'any');
   const save = async (tasks) => {
     await saveFamily({ tasks });
     toast('Saved');
@@ -266,6 +275,17 @@ function EditTask({ family, index, onClose }) {
         <span>Days</span>
         <Days value={days} onChange={setDays} />
       </div>
+      <label class="field">
+        <span>When</span>
+        <select value={when} onChange={(e) => setWhen(e.currentTarget.value)}>
+          {WHEN.map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {t.tv === 'yoga' && <p class="muted small">She does this on the TV: today's yoga pose, guided and ticked by the TV.</p>}
       <label class="checkline">
         <input type="checkbox" checked={unlocks} onChange={(e) => setUnlocks(e.currentTarget.checked)} />
         🔑 Must be done before the TV app opens
@@ -284,7 +304,7 @@ function EditTask({ family, index, onClose }) {
           class="btn primary"
           disabled={!title.trim() || !kids.length || !days.length}
           onClick={() => {
-            const next = { ...t, title: title.trim(), emoji, kids, days, unlocks };
+            const next = { ...t, title: title.trim(), emoji, kids, days, unlocks, when };
             const tasks = isNew ? [...(family.tasks || []), next] : family.tasks.map((x, i) => (i === index ? next : x));
             save(tasks);
           }}

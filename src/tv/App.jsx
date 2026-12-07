@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { getDevice, onDeviceChange, watchFamily, watchDay, watchShlokas, watchRemote, addAppSeconds, noteDevice, forgetDevice, setDevice } from '../store/api.js';
 import { useWatch, useClock, usePrevious } from '../shared/hooks.js';
-import { kidById, unlockState, appSecondsLeft, isNight } from '../lib/plan.js';
+import { kidById, unlockState, appSecondsLeft, isNight, tasksFor, isTicked } from '../lib/plan.js';
 import { unlockAudio, unlockFanfare } from '../lib/sound.js';
 import { act, keyToAction, setFocusRoot, ensureFocus, useBack } from './focus.js';
 import { Pair, Pick, Locked, Home, Rest, Celebrate } from './screens.jsx';
 import { ShlokaScreen } from './Shloka.jsx';
 import { MemoryGame } from './Memory.jsx';
 import { Meditation, Chanting } from './Practice.jsx';
+import { YogaScreen } from './Yoga.jsx';
 import { errorHint } from '../lib/errors.js';
 
 const W = 1280;
@@ -175,8 +176,33 @@ function Linked() {
     );
   }
 
+  // Today's yoga pose on the TV (one of the things that open it). Kept in
+  // one place so it carries on while the TV opens at the end.
+  if (screen === 'yoga') {
+    const yogaTask = tasksFor(family, kid.id, clock.date).find((t) => t.tv === 'yoga');
+    const partners = yogaTask
+      ? (family.kids || []).filter(
+          (k) => k.id !== kid.id && tasksFor(family, k.id, clock.date).some((t) => t.id === yogaTask.id) && !isTicked(day, k.id, yogaTask.id)
+        )
+      : [];
+    return (
+      <>
+        <YogaScreen
+          key={'yoga-' + kid.id}
+          kid={kid}
+          partners={partners}
+          taskId={yogaTask ? yogaTask.id : 'yoga'}
+          clock={clock}
+          onDone={() => setScreen('kid')}
+          onBack={() => setScreen('kid')}
+        />
+        {celebrate && <Celebrate kid={kid} />}
+      </>
+    );
+  }
+
   if (!lock.unlocked) {
-    return <Locked key={kid.id} kid={kid} tasks={lock.required} day={day} onBack={goPick} />;
+    return <Locked key={kid.id} kid={kid} tasks={lock.required} day={day} clock={clock} onBack={goPick} onYoga={() => setScreen('yoga')} />;
   }
   if (left <= 0) return <Rest kind="timeup" kid={kid} onBack={goPick} />;
 
@@ -186,7 +212,17 @@ function Linked() {
   return (
     <>
       {screen === 'kid' && (
-        <Home kid={kid} family={family} day={day} shlokas={shlokas || []} clock={clock} minutesLeft={minutesLeft} onOpen={setScreen} onBack={goPick} />
+        <Home
+          kid={kid}
+          family={family}
+          day={day}
+          shlokas={shlokas || []}
+          clock={clock}
+          minutesLeft={minutesLeft}
+          yogaTask={tasksFor(family, kid.id, clock.date).find((t) => t.tv === 'yoga') || null}
+          onOpen={setScreen}
+          onBack={goPick}
+        />
       )}
       {screen === 'shloka' && <ShlokaScreen kid={kid} shlokas={shlokas || []} clock={clock} onBack={backHome} />}
       {screen === 'memory' && <MemoryGame kid={kid} family={family} day={day} clock={clock} onBack={backHome} />}

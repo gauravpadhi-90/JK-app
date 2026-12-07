@@ -6,18 +6,89 @@ import { parseTime, weekday, daysBetween } from './dates.js';
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 export const WEEKDAYS_NOT_SUNDAY = [1, 2, 3, 4, 5, 6];
 
+// `practice` is what she does on the TV every day besides her shloka (both
+// girls meditate offline every morning, so meditation is a task, not this).
+// `worksheet` is the kind of printed page: 'big' (older) or 'little' (younger).
 export const DEFAULT_KIDS = [
-  { id: 'jaisvi', name: 'Jaisvi', emoji: '🦋', color: '#ff7a59', practice: 'meditation', memoryStart: 5, lookExtra: 0 },
-  { id: 'kayra', name: 'Kayra', emoji: '🐰', color: '#3fa7ff', practice: 'chanting', memoryStart: 3, lookExtra: 1.5 },
+  { id: 'jaisvi', name: 'Jaisvi', emoji: '🦋', color: '#ff7a59', practice: 'none', worksheet: 'big', memoryStart: 5, lookExtra: 0 },
+  { id: 'kayra', name: 'Kayra', emoji: '🐰', color: '#3fa7ff', practice: 'chanting', worksheet: 'little', memoryStart: 3, lookExtra: 1.5 },
 ];
 
+const BOTH = ['jaisvi', 'kayra'];
+
+// The day, in the order it happens. `when`: morning (after waking up), day,
+// any (any time), evening. `tv: 'yoga'` = she does it on the TV, which ticks it.
+// Tasks with `unlocks` must be done before her TV app opens.
 export const DEFAULT_TASKS = [
-  { id: 'yoga', title: 'Morning yoga', emoji: '🧘', kids: ['jaisvi', 'kayra'], days: ALL_DAYS, unlocks: true },
-  { id: 'worksheet', title: 'Worksheet', emoji: '📝', kids: ['jaisvi', 'kayra'], days: ALL_DAYS, unlocks: true },
-  { id: 'outdoor', title: 'Outdoor play', emoji: '🌳', kids: ['jaisvi', 'kayra'], days: ALL_DAYS, unlocks: true },
-  { id: 'showtell', title: 'Show and tell', emoji: '🎤', kids: ['jaisvi', 'kayra'], days: WEEKDAYS_NOT_SUNDAY, unlocks: false },
-  { id: 'family', title: 'Family activity and a one-minute show', emoji: '🎉', kids: ['jaisvi', 'kayra'], days: [0], unlocks: false },
+  { id: 'meditation', title: 'Morning meditation', emoji: '🙏', kids: BOTH, days: ALL_DAYS, unlocks: true, when: 'morning' },
+  { id: 'yoga', title: 'Yoga pose on the TV', emoji: '🧘', kids: BOTH, days: ALL_DAYS, unlocks: true, when: 'morning', tv: 'yoga' },
+  { id: 'solve', title: 'Solve', emoji: '🧩', kids: BOTH, days: WEEKDAYS_NOT_SUNDAY, unlocks: false, when: 'day' },
+  { id: 'worksheet', title: 'Worksheet', emoji: '📝', kids: BOTH, days: ALL_DAYS, unlocks: false, when: 'any' },
+  { id: 'outdoor', title: 'Outdoor play', emoji: '🌳', kids: BOTH, days: ALL_DAYS, unlocks: false, when: 'any' },
+  { id: 'drawing', title: 'Drawing', emoji: '🖍️', kids: ['jaisvi'], days: WEEKDAYS_NOT_SUNDAY, unlocks: false, when: 'evening' },
+  { id: 'showtell', title: 'Show and tell', emoji: '🎤', kids: BOTH, days: WEEKDAYS_NOT_SUNDAY, unlocks: false, when: 'evening' },
+  { id: 'family', title: 'Family activity and a one-minute show', emoji: '🎉', kids: BOTH, days: [0], unlocks: false, when: 'day' },
 ];
+
+export const WHEN = [
+  ['morning', 'After waking up'],
+  ['day', 'Daytime'],
+  ['any', 'Any time'],
+  ['evening', 'Evening'],
+];
+
+export function whenLabel(when) {
+  return (WHEN.find((w) => w[0] === when) || WHEN[2])[1];
+}
+
+const WHEN_ORDER = { morning: 0, day: 1, any: 2, evening: 3 };
+
+/** Version of the plan's shape; older family records are brought up to it. */
+export const PLAN_VERSION = 2;
+
+/**
+ * The changes that bring an older family record up to this version, or null.
+ * 7 Dec 2026: both girls meditate after waking up and do the yoga pose of the
+ * day on the TV (these two open the TV); worksheet and outdoor play any time;
+ * Solve and Jaisvi's drawing added; meditation leaves the TV practice.
+ */
+export function migrateFamily(family) {
+  if (!family || (family.planVersion || 1) >= PLAN_VERSION) return null;
+  const kidIds = (family.kids || []).map((k) => k.id);
+  const forKids = (ids) => {
+    const known = ids.filter((id) => kidIds.includes(id));
+    return known.length ? known : ids === BOTH ? kidIds : kidIds.slice(0, 1);
+  };
+  const def = Object.fromEntries(DEFAULT_TASKS.map((t) => [t.id, t]));
+  const old = new Map((family.tasks || []).map((t) => [t.id, t]));
+  const tasks = [];
+  const put = (id, patch) => {
+    const cur = old.get(id);
+    tasks.push(cur ? { ...cur, ...patch } : { ...def[id], kids: forKids(def[id].kids) });
+    old.delete(id);
+  };
+  put('meditation', { unlocks: true, when: 'morning' });
+  put('yoga', { title: def.yoga.title, unlocks: true, when: 'morning', tv: 'yoga' });
+  put('solve', { when: 'day' });
+  put('worksheet', { unlocks: false, when: 'any' });
+  put('outdoor', { unlocks: false, when: 'any' });
+  put('drawing', { when: 'evening' });
+  put('showtell', { when: 'evening' });
+  put('family', { when: 'day' });
+  for (const t of old.values()) tasks.push({ when: 'any', ...t });
+  const kids = (family.kids || []).map((k, i) => ({
+    ...k,
+    practice: k.practice === 'meditation' ? 'none' : k.practice === 'both' ? 'chanting' : k.practice || 'none',
+    worksheet: k.worksheet || (k.id === 'kayra' || i > 0 ? 'little' : 'big'),
+  }));
+  return { tasks, kids, planVersion: PLAN_VERSION };
+}
+
+/** A family record as this version of the app expects it. */
+export function upToDate(family) {
+  const patch = migrateFamily(family);
+  return patch ? { ...family, ...patch } : family;
+}
 
 export const DEFAULT_SETTINGS = {
   // Minutes each girl may use the TV app per day (counts toward the TV limit).
@@ -77,9 +148,16 @@ export function kidById(family, kidId) {
 /** Offline tasks due today for one girl. */
 export function tasksFor(family, kidId, dateKey) {
   const wd = weekday(dateKey);
-  return (family?.tasks || []).filter(
-    (t) => (t.kids || []).includes(kidId) && (t.days || ALL_DAYS).includes(wd)
-  );
+  return (family?.tasks || [])
+    .map((t, i) => [t, i])
+    .filter(([t]) => (t.kids || []).includes(kidId) && (t.days || ALL_DAYS).includes(wd))
+    .sort((a, b) => (WHEN_ORDER[a[0].when] ?? 2) - (WHEN_ORDER[b[0].when] ?? 2) || a[1] - b[1])
+    .map(([t]) => t);
+}
+
+/** True when any girl has this task today. */
+export function taskDueToday(family, taskId, dateKey) {
+  return (family?.kids || []).some((k) => tasksFor(family, k.id, dateKey).some((t) => t.id === taskId));
 }
 
 export function isTicked(day, kidId, taskId) {

@@ -3,7 +3,7 @@
 import { firebaseConfig } from '../config.js';
 import { createLocalBackend } from './backend-local.js';
 import { INC, DEL } from './sentinels.js';
-import { DEFAULT_KIDS, DEFAULT_TASKS, DEFAULT_SETTINGS } from '../lib/plan.js';
+import { DEFAULT_KIDS, DEFAULT_TASKS, DEFAULT_SETTINGS, PLAN_VERSION, migrateFamily } from '../lib/plan.js';
 import { secretId, shortId, pairingCode } from '../lib/ids.js';
 import { makePin, checkPin } from '../lib/pin.js';
 
@@ -100,6 +100,7 @@ export async function createFamily({ deviceName, pin, kids }) {
     tasks: DEFAULT_TASKS,
     settings: DEFAULT_SETTINGS,
     memory,
+    planVersion: PLAN_VERSION,
   });
   setDevice({ familyId, name: deviceName, kind: 'phone' });
   await noteDevice();
@@ -114,9 +115,26 @@ export async function noteDevice() {
   await b.merge(`${fam()}/devices/${b.uid()}`, { name: d.name || (d.kind === 'tv' ? 'TV' : 'Phone'), kind: d.kind || 'phone', lastSeen: Date.now() });
 }
 
+let upgrading = false;
+
+/** The family record, brought up to this version of the plan (and saved so). */
 export async function watchFamily(cb, onError) {
   const b = await getBackend();
-  return b.watch(fam(), cb, onError);
+  return b.watch(
+    fam(),
+    (data) => {
+      const patch = migrateFamily(data);
+      if (!patch) return cb(data);
+      if (!upgrading) {
+        upgrading = true;
+        b.merge(fam(), patch)
+          .catch(() => {})
+          .finally(() => (upgrading = false));
+      }
+      cb({ ...data, ...patch });
+    },
+    onError
+  );
 }
 
 export async function watchDevices(cb) {
@@ -152,10 +170,10 @@ export async function getDays(dates) {
   return out;
 }
 
-export async function tick(date, kidId, taskId, on) {
+export async function tick(date, kidId, taskId, on, extra = {}) {
   const b = await getBackend();
   const by = getDevice().name || 'Someone';
-  await b.merge(dayPath(date), { ticks: { [kidId]: { [taskId]: on ? { by, at: Date.now() } : DEL } } });
+  await b.merge(dayPath(date), { ticks: { [kidId]: { [taskId]: on ? { by, at: Date.now(), ...extra } : DEL } } });
 }
 
 export async function addAppSeconds(date, kidId, seconds) {

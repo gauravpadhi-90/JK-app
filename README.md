@@ -2,8 +2,8 @@
 
 Jaisvi and Kayra's growth app.
 
-- **TV app** (`tv.html`, and the Android app in `android-tv/` for the Airtel Xstream box): a profile for each girl, offline tasks first, then her shloka verse to hear and repeat, a memory game that sets its own level, meditation or chanting. All sound plays on the TV. It speaks English, locks itself at screens-off time, and counts its time toward the TV limit.
-- **Grown-ups' app** (`index.html`, any phone or PC): tick offline tasks (that opens the TV app), add shlokas and record each verse, see progress, change the plan, and use the phone as the girls' **remote** (no sound or video on the phone; leaving the remote needs the parents' password).
+- **TV app** (`tv.html`, and the Android app in `android-tv/` for the Airtel Xstream box): a profile for each girl. It opens after two things: her morning meditation (ticked by a grown-up) and the yoga pose of the day, which the TV shows and guides with breath counting (a new pose every day; it ticks itself when she finishes). Then her shloka verse to hear and repeat, a memory game that sets its own level, and chanting. All sound plays on the TV. It speaks English, locks itself at screens-off time, and counts its time toward the TV limit.
+- **Grown-ups' app** (`index.html`, any phone or PC): today's plan made by the app (meditation practice, yoga pose and three exercises, a Solve challenge and the week's thinking habit, Jaisvi's drawing prompt, show and tell, the Sunday family activity), a new worksheet page for each girl to print every day, tick the day's tasks, add shlokas and record each verse, see progress, change the plan, and use the phone as the girls' **remote** (no sound or video on the phone; leaving the remote needs the parents' password).
 - **Data**: the family's own Firebase project (Firestore + anonymous sign-in), protected by `firestore.rules`. Until `src/config.js` has the Firebase settings, the app keeps data only in the browser.
 
 ## Pieces
@@ -12,7 +12,7 @@ Jaisvi and Kayra's growth app.
 | --- | --- |
 | `src/phone` | Grown-ups' app |
 | `src/tv` | TV app (1280 x 720 stage, arrow-key navigation, phone remote) |
-| `src/lib` | Plan rules (unlock, sleep, TV time), memory game, dates (India time), sounds, voice, recordings |
+| `src/lib` | Plan rules (unlock, sleep, TV time, upgrading older records), the day's plan (`daily.js`), yoga poses and figures (`yoga.js`), worksheets (`worksheet.js`), memory game, dates (India time), sounds, voice, recordings |
 | `src/store` | Data actions; Firebase and browser-only backends |
 | `android-tv` | Android TV app: full-screen web view, Android's English voice, Back key |
 | `tests` | Logic tests (`npm test`) |

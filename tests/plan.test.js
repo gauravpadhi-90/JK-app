@@ -17,7 +17,14 @@ import {
   chantList,
   splitVerses,
   isFamilyDay,
+  taskDueToday,
+  migrateFamily,
+  upToDate,
+  PLAN_VERSION,
 } from '../src/lib/plan.js';
+import { POSES, poseFor, figureSvg } from '../src/lib/yoga.js';
+import { exercisesFor, solveFor, drawingFor, meditationFor } from '../src/lib/daily.js';
+import { worksheetContent, worksheetSvg, mazeConnected } from '../src/lib/worksheet.js';
 import { nextState, makeRound, lookSeconds, rng, clampLevel, PICTURES } from '../src/lib/memory.js';
 import { applyMerge, INC, DEL } from '../src/store/sentinels.js';
 
@@ -53,22 +60,120 @@ test('sleep plan steps', () => {
   assert.equal(isNight(DEFAULT_SETTINGS, '2026-12-07', 7 * 60), false);
 });
 
-test('offline tasks and the unlock', () => {
+test('daily tasks and the unlock: meditation and the TV yoga pose', () => {
   const monday = '2026-12-07';
   const sunday = '2026-12-13';
-  assert.deepEqual(tasksFor(family, 'kayra', monday).map((t) => t.id), ['yoga', 'worksheet', 'outdoor', 'showtell']);
-  assert.deepEqual(tasksFor(family, 'kayra', sunday).map((t) => t.id), ['yoga', 'worksheet', 'outdoor', 'family']);
+  assert.deepEqual(tasksFor(family, 'kayra', monday).map((t) => t.id), ['meditation', 'yoga', 'solve', 'worksheet', 'outdoor', 'showtell']);
+  assert.deepEqual(tasksFor(family, 'jaisvi', monday).map((t) => t.id), ['meditation', 'yoga', 'solve', 'worksheet', 'outdoor', 'drawing', 'showtell']);
+  assert.deepEqual(tasksFor(family, 'kayra', sunday).map((t) => t.id), ['meditation', 'yoga', 'family', 'worksheet', 'outdoor']);
   assert.equal(isFamilyDay(family, sunday), true);
   let day = {};
   let s = unlockState(family, day, 'jaisvi', monday);
   assert.equal(s.unlocked, false);
-  assert.equal(s.missing.length, 3);
-  day = { ticks: { jaisvi: { yoga: { by: 'Papa' }, worksheet: { by: 'Papa' } } } };
-  assert.equal(unlockState(family, day, 'jaisvi', monday).missing.length, 1);
-  day.ticks.jaisvi.outdoor = { by: 'Mummy' };
+  assert.deepEqual(s.missing.map((t) => t.id), ['meditation', 'yoga']);
+  // Worksheet and outdoor play are any time: they do not lock the TV.
+  day = { ticks: { jaisvi: { yoga: { by: 'TV', tv: true } } } };
+  assert.deepEqual(unlockState(family, day, 'jaisvi', monday).missing.map((t) => t.id), ['meditation']);
+  day.ticks.jaisvi.meditation = { by: 'Mummy' };
   assert.equal(unlockState(family, day, 'jaisvi', monday).unlocked, true);
   // Kayra's lock is separate.
   assert.equal(unlockState(family, day, 'kayra', monday).unlocked, false);
+  assert.equal(taskDueToday(family, 'drawing', sunday), false);
+  assert.equal(taskDueToday(family, 'drawing', monday), true);
+});
+
+test('an older family record is brought up to the new plan', () => {
+  const old = {
+    kids: [
+      { id: 'jaisvi', name: 'Jaisvi', practice: 'meditation', memoryStart: 5 },
+      { id: 'kayra', name: 'Kayra', practice: 'chanting', memoryStart: 3 },
+    ],
+    tasks: [
+      { id: 'yoga', title: 'Morning yoga', emoji: '🧘', kids: ['jaisvi', 'kayra'], days: [0, 1, 2, 3, 4, 5, 6], unlocks: true },
+      { id: 'worksheet', title: 'Worksheet', emoji: '📝', kids: ['jaisvi', 'kayra'], days: [0, 1, 2, 3, 4, 5, 6], unlocks: true },
+      { id: 'outdoor', title: 'Outdoor play', emoji: '🌳', kids: ['jaisvi', 'kayra'], days: [0, 1, 2, 3, 4, 5, 6], unlocks: true },
+      { id: 'showtell', title: 'Show and tell', emoji: '🎤', kids: ['jaisvi', 'kayra'], days: [1, 2, 3, 4, 5, 6], unlocks: false },
+      { id: 'family', title: 'Family activity', emoji: '🎉', kids: ['jaisvi', 'kayra'], days: [0], unlocks: false },
+      { id: 'abc123', title: 'Help at home', emoji: '🧹', kids: ['kayra'], days: [6], unlocks: false },
+    ],
+  };
+  const patch = migrateFamily(old);
+  assert.equal(patch.planVersion, PLAN_VERSION);
+  const byId = Object.fromEntries(patch.tasks.map((t) => [t.id, t]));
+  assert.equal(byId.meditation.unlocks, true);
+  assert.equal(byId.yoga.unlocks, true);
+  assert.equal(byId.yoga.tv, 'yoga');
+  assert.equal(byId.worksheet.unlocks, false);
+  assert.equal(byId.outdoor.unlocks, false);
+  assert.deepEqual(byId.drawing.kids, ['jaisvi']);
+  assert.equal(byId.abc123.title, 'Help at home'); // the family's own task stays
+  assert.equal(patch.kids[0].practice, 'none');
+  assert.equal(patch.kids[1].practice, 'chanting');
+  assert.equal(patch.kids[0].worksheet, 'big');
+  assert.equal(patch.kids[1].worksheet, 'little');
+  // Done once: an up-to-date record needs nothing.
+  assert.equal(migrateFamily({ ...old, ...patch }), null);
+  assert.equal(migrateFamily(null), null);
+  const fam = upToDate(old);
+  assert.deepEqual(unlockState(fam, {}, 'kayra', '2026-12-07').missing.map((t) => t.id), ['meditation', 'yoga']);
+});
+
+test('a new yoga pose every day, drawn without gaps', () => {
+  const seen = new Set();
+  for (let i = 0; i < POSES.length; i++) seen.add(poseFor(addDays('2026-12-07', i)).id);
+  assert.equal(seen.size, POSES.length);
+  assert.notEqual(poseFor('2026-12-07').id, poseFor('2026-12-08').id);
+  assert.ok(POSES.length >= 20);
+  for (const p of POSES) {
+    assert.ok(p.steps.length >= 2 && p.breaths >= 3 && p.breaths <= 5, p.id);
+    for (const f of [p.fig, p.alt].filter(Boolean)) {
+      const svg = figureSvg(f, { mirror: true });
+      assert.ok(!/NaN|undefined/.test(svg), p.id);
+    }
+  }
+  // Nothing unsafe for small children.
+  assert.ok(!POSES.some((p) => /headstand|shoulder ?stand|wheel/i.test(p.name)));
+});
+
+test('the day plan is the same on every device and changes daily', () => {
+  assert.deepEqual(exercisesFor('2026-12-07'), exercisesFor('2026-12-07'));
+  assert.notDeepEqual(solveFor('2026-12-07'), solveFor('2026-12-08'));
+  assert.notEqual(drawingFor('2026-12-07'), drawingFor('2026-12-08'));
+  assert.equal(new Set(exercisesFor('2026-12-09').map((e) => e.name)).size, 3);
+  assert.ok(meditationFor('2026-12-07').how.length > 10);
+});
+
+test('worksheets: a new page each day, solvable mazes, fair memory task', () => {
+  const [jaisvi, kayra] = DEFAULT_KIDS;
+  const a = worksheetContent(jaisvi, '2026-12-07');
+  const b = worksheetContent(jaisvi, '2026-12-08');
+  assert.notDeepEqual(a.memory, b.memory);
+  assert.deepEqual(worksheetContent(jaisvi, '2026-12-07').memory, a.memory);
+  assert.equal(a.memory.length, 4);
+  assert.equal(a.recall.length, 8);
+  for (const m of a.memory) assert.ok(a.recall.includes(m));
+  const k = worksheetContent(kayra, '2026-12-07');
+  assert.equal(k.memory.length, 2);
+  assert.equal(k.letters.map((l) => l[0]).join(''), 'ABC');
+  assert.equal(worksheetContent(kayra, '2026-12-08').letters.map((l) => l[0]).join(''), 'DEF');
+  assert.equal(worksheetContent(kayra, '2026-12-15').letters.map((l) => l[0]).join(''), 'YZ');
+  assert.equal(worksheetContent(kayra, '2026-12-15').name, 'Kayra');
+  assert.ok(k.joinRight.every((p, i) => p !== k.join[i]));
+  // The memory pictures appear nowhere else on the page.
+  const others = [...k.join, ...k.letters.map((l) => ({ e: l[1] }))].map((p) => p.e);
+  for (const m of k.memory) assert.ok(!others.includes(m.e));
+  for (let d = 0; d < 40; d++) {
+    const date = addDays('2026-12-07', d);
+    for (const kid of [jaisvi, kayra]) {
+      const c = worksheetContent(kid, date);
+      assert.ok(mazeConnected(c.mazeData), `${kid.id} ${date}`);
+      if (c.count) assert.ok(c.count.choices.includes(c.count.n));
+      const svg = worksheetSvg(kid, date);
+      assert.ok(svg.startsWith('<svg') && !/NaN|undefined/.test(svg), `${kid.id} ${date}`);
+    }
+  }
+  // Mazes grow over the weeks.
+  assert.ok(worksheetContent(jaisvi, '2026-12-20').maze.cols > a.maze.cols);
 });
 
 test('TV app time left', () => {
