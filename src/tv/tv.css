@@ -638,11 +638,17 @@ body.tv-body {
   border-radius: 44px;
   background: #fff6ea;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
-  transition: transform 3.5s ease-in-out;
+  overflow: hidden;
 }
 
-.yoga-fig.in {
-  transform: scale(1.03);
+.yoga-fig .kid {
+  transform-box: view-box;
+  transform-origin: 150px 262px;
+  transition: transform 3.3s ease-in-out;
+}
+
+.yoga-fig.in .kid {
+  transform: scale(1.012, 1.035);
 }
 
 .yoga-side {
@@ -785,4 +791,52 @@ body.tv-body {
 
 .tv-tiles.many .tv-tile .lb {
   font-size: 32px;
+}
+
+.yoga-stepn {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffd84d;
+  margin-top: 6px;
+}
+
+.yoga-badge {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 16px;
+  border-radius: 999px;
+  padding: 8px 26px;
+  font-size: 32px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.yoga-badge.turn {
+  background: #ffd84d;
+  color: #2a2350;
+}
+
+.yoga-rounds .dots {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  margin-left: 18px;
+  background: none;
+  padding: 0;
+  opacity: 1;
+}
+
+.yoga-rounds .dots i {
+  width: 44px;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.yoga-rounds .dots i.on {
+  background: #ffd84d;
+}
+
+.yoga-rounds .dots i.done {
+  background: #22c55e;
 }

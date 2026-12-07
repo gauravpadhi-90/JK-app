@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { figureSvg, poseFor } from '../lib/yoga.js';
+import { kidSvg, blendFrames, kidLook } from '../lib/kidFigure.js';
+import { poseFor, holdFrame, breathFrames } from '../lib/yoga.js';
 import { tick } from '../store/api.js';
 import { speak, stopSpeaking } from '../lib/speech.js';
 import { bell, chime } from '../lib/sound.js';
@@ -9,24 +10,13 @@ import { TopBar } from './screens.jsx';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IN_MS = 3500;
 const OUT_MS = 4000;
+const MOVE_MS = 1400;
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const now = () => (window.performance && performance.now ? performance.now() : Date.now());
 
 /** Roughly how long the voice takes to say a line. */
 function talkTime(line) {
   return 900 + String(line).split(/\s+/).filter(Boolean).length * 430;
-}
-
-/** A darker shade of a colour, for the arm and leg at the back. */
-export function shade(hex, amount = 0.38) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  if (!m) return '#6b4b3a';
-  const n = parseInt(m[1], 16);
-  const ch = (v) => Math.round(v * (1 - amount)).toString(16).padStart(2, '0');
-  return `#${ch(n >> 16)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
-}
-
-export function poseFigure(pose, kid, { mirror = false, breath = null } = {}) {
-  const f = pose.alt && breath === 'out' ? pose.alt : pose.fig;
-  return figureSvg(f, { color: kid.color, back: shade(kid.color), mirror, label: pose.name });
 }
 
 function names(list) {
@@ -35,19 +25,52 @@ function names(list) {
 }
 
 /**
- * Today's yoga pose, guided on the TV: the steps, then slow breaths while she
- * holds it, two times (each side for one-sided poses). When she finishes, the
- * TV ticks her yoga (and her sister's, if they did it together).
+ * Today's yoga pose, taught on the TV step by step: for each step the girl on
+ * the screen moves into it ("Watch"), arrows show what moved, then the TV waits
+ * while she copies it ("Your turn!"). Then she holds the pose and breathes, two
+ * times (one-sided poses: once on each side, the second time as a mirror
+ * image). When she finishes, the TV ticks her yoga (and her sister's, if they
+ * did it together).
  */
 export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone, onBack }) {
   const pose = poseFor(clock.date);
-  const [phase, setPhase] = useState('intro'); // intro | steps | hold | rest | done
+  const look = kidLook(kid);
+  const [phase, setPhase] = useState('intro'); // intro | watch | turn | again | hold | rest | done
   const [round, setRound] = useState(0);
-  const [stepIdx, setStepIdx] = useState(-1);
+  const [stepIdx, setStepIdx] = useState(0);
   const [breath, setBreath] = useState(null);
   const [count, setCount] = useState(0);
   const [group, setGroup] = useState([kid]);
   const run = useRef(0);
+  const figRef = useRef(null);
+  // The picture is drawn straight into this box (many times a second while she moves).
+  const firstSvg = useRef(kidSvg(holdFrame(pose), { ...look, label: pose.name })).current;
+
+  const draw = (frame, opts = {}) => {
+    if (figRef.current) figRef.current.innerHTML = kidSvg(frame, { ...look, mirror: !!opts.mirror, prev: opts.prev || null, label: pose.name });
+  };
+
+  const animate = (from, to, mirror, ms, alive) =>
+    new Promise((resolve) => {
+      if (!from) {
+        draw(to, { mirror });
+        resolve();
+        return;
+      }
+      const start = now();
+      let last = -1000;
+      const step = () => {
+        if (!alive()) return resolve();
+        const t = Math.min(1, (now() - start) / ms);
+        if (now() - last > 33 || t >= 1) {
+          last = now();
+          draw(blendFrames(from, to, ease(t)), { mirror });
+        }
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
 
   const stop = () => {
     run.current += 1;
@@ -70,26 +93,43 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
     const alive = () => id === run.current;
     const kids = together ? [kid, ...partners] : [kid];
     setGroup(kids);
+    const steps = pose.steps;
+    const bf = breathFrames(pose);
     for (let rd = 0; rd < 2; rd++) {
+      const mirror = rd === 1 && pose.sides;
       setRound(rd);
       setBreath(null);
       setCount(0);
-      setPhase('steps');
-      if (rd === 0) {
-        for (let i = 0; i < pose.steps.length; i++) {
-          if (!alive()) return;
-          setStepIdx(i);
-          speak(pose.steps[i]);
-          await sleep(talkTime(pose.steps[i]) + 1300);
-        }
-      } else {
-        const line = pose.sides ? 'Now the other side!' : 'Once more! Get into the pose again.';
-        setStepIdx(-1);
+      if (rd === 1) {
+        const line = pose.sides ? 'Now the other side!' : 'Once more!';
+        setPhase('again');
+        draw(steps[0].f, { mirror });
         speak(line);
-        await sleep(talkTime(line) + 2600);
+        await sleep(talkTime(line) + 700);
+      }
+      // Watch, then your turn, for each step.
+      for (let i = 0; i < steps.length; i++) {
+        if (!alive()) return;
+        const st = steps[i];
+        setStepIdx(i);
+        setPhase('watch');
+        speak(st.say);
+        const t0 = now();
+        if (i > 0) await animate(steps[i - 1].f, st.f, mirror, MOVE_MS, alive);
+        else draw(st.f, { mirror });
+        if (!alive()) return;
+        const left = talkTime(st.say) - (now() - t0);
+        if (left > 0) await sleep(left);
+        if (!alive()) return;
+        setPhase('turn');
+        draw(st.f, { mirror, prev: i > 0 ? steps[i - 1].f : null });
+        await sleep(rd === 0 ? 3500 : 2600);
       }
       if (!alive()) return;
+      // Hold the pose and breathe.
+      let current = holdFrame(pose);
       setPhase('hold');
+      draw(current, { mirror });
       speak('Hold the pose. Breathe slowly.');
       await sleep(2600);
       for (let b = 1; b <= pose.breaths; b++) {
@@ -97,11 +137,17 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
         setCount(b);
         setBreath('in');
         speak(pose.inCue || 'Breathe in');
-        await sleep(IN_MS);
+        if (bf) {
+          await Promise.all([animate(current, bf.in, mirror, 1300, alive), sleep(IN_MS)]);
+          current = bf.in;
+        } else await sleep(IN_MS);
         if (!alive()) return;
         setBreath('out');
         speak(pose.outCue || 'Breathe out');
-        await sleep(OUT_MS);
+        if (bf) {
+          await Promise.all([animate(current, bf.out, mirror, 1300, alive), sleep(OUT_MS)]);
+          current = bf.out;
+        } else await sleep(OUT_MS);
       }
       if (!alive()) return;
       setBreath(null);
@@ -109,7 +155,7 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
         setPhase('rest');
         bell();
         speak('Relax. Shake your arms and legs.');
-        await sleep(3200);
+        await Promise.all([animate(current, steps[0].f, mirror, 1300, alive), sleep(3200)]);
       }
     }
     if (!alive()) return;
@@ -124,9 +170,8 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
     if (alive()) onDone();
   };
 
-  const mirror = round === 1 && pose.sides;
-  const svg = poseFigure(pose, kid, { mirror, breath });
   const running = phase !== 'intro';
+  const st = pose.steps[stepIdx];
 
   return (
     <div class="tv-screen yoga">
@@ -139,7 +184,7 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
         }
       />
       <div class="yoga-main">
-        <div class={'yoga-fig' + (breath ? ' ' + breath : '')} dangerouslySetInnerHTML={{ __html: svg }} />
+        <div class={'yoga-fig' + (breath ? ' ' + breath : '')} ref={figRef} dangerouslySetInnerHTML={{ __html: firstSvg }} />
         <div class="yoga-side">
           <div class="yoga-name">{pose.name}</div>
           <div class="yoga-sk">{pose.sanskrit}</div>
@@ -147,7 +192,7 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
           {phase === 'intro' && (
             <>
               <div class="yoga-info">
-                {pose.breaths} slow breaths, {pose.sides ? 'on each side' : 'two times'}
+                {pose.steps.length} steps, then {pose.breaths} slow breaths, {pose.sides ? 'on each side' : 'two times'}
               </div>
               <div class="tv-row" style={{ justifyContent: 'flex-start', marginTop: '26px' }}>
                 <button class="tv-btn" data-focus data-autofocus onClick={() => start(false)}>
@@ -162,27 +207,23 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
             </>
           )}
 
-          {phase === 'steps' && (
+          {(phase === 'watch' || phase === 'turn') && st && (
             <div class="yoga-steps">
-              {stepIdx === -1 ? (
-                <div class="yoga-step on">{pose.sides ? 'Now the other side!' : 'Once more!'}</div>
-              ) : (
-                pose.steps.map((s, i) => (
-                  <div key={i} class={'yoga-step' + (i === stepIdx ? ' on' : i < stepIdx ? ' past' : '')}>
-                    {s}
-                  </div>
-                ))
-              )}
+              <div class="yoga-stepn">
+                Step {stepIdx + 1} of {pose.steps.length}
+              </div>
+              <div class="yoga-step on">{st.say}</div>
+              <div class={'yoga-badge ' + phase}>{phase === 'turn' ? '🙋 Your turn!' : '👀 Watch'}</div>
             </div>
           )}
+
+          {phase === 'again' && <div class="yoga-big">{pose.sides ? 'Now the other side!' : 'Once more!'}</div>}
 
           {phase === 'hold' && (
             <div class="yoga-breath">
               <div class={'yoga-ball ' + (breath || '')} />
               <div class="yoga-word">{breath === 'in' ? 'Breathe in…' : breath === 'out' ? 'Breathe out…' : 'Hold the pose'}</div>
-              <div class="yoga-count">
-                {count ? `${count} of ${pose.breaths}` : ''}
-              </div>
+              <div class="yoga-count">{count ? `${count} of ${pose.breaths}` : ''}</div>
             </div>
           )}
 
@@ -197,6 +238,13 @@ export function YogaScreen({ kid, partners = [], taskId = 'yoga', clock, onDone,
               {pose.sides ? (i === 0 ? 'Side 1' : 'Side 2') : i === 0 ? 'Time 1' : 'Time 2'}
             </span>
           ))}
+          {(phase === 'watch' || phase === 'turn') && (
+            <span class="dots">
+              {pose.steps.map((_, k) => (
+                <i key={k} class={k < stepIdx ? 'done' : k === stepIdx ? 'on' : ''} />
+              ))}
+            </span>
+          )}
         </div>
         <button
           class="tv-btn soft"

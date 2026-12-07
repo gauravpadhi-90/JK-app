@@ -22,7 +22,8 @@ import {
   upToDate,
   PLAN_VERSION,
 } from '../src/lib/plan.js';
-import { POSES, poseFor, figureSvg } from '../src/lib/yoga.js';
+import { POSES, poseFor, holdFrame, breathFrames } from '../src/lib/yoga.js';
+import { kidSvg, joints, blendFrames } from '../src/lib/kidFigure.js';
 import { exercisesFor, solveFor, drawingFor, meditationFor } from '../src/lib/daily.js';
 import { worksheetContent, worksheetSvg, mazeConnected } from '../src/lib/worksheet.js';
 import { nextState, makeRound, lookSeconds, rng, clampLevel, PICTURES } from '../src/lib/memory.js';
@@ -118,19 +119,37 @@ test('an older family record is brought up to the new plan', () => {
   assert.deepEqual(unlockState(fam, {}, 'kayra', '2026-12-07').missing.map((t) => t.id), ['meditation', 'yoga']);
 });
 
-test('a new yoga pose every day, drawn without gaps', () => {
+test('a new yoga pose every day, shown step by step on the mat', () => {
   const seen = new Set();
   for (let i = 0; i < POSES.length; i++) seen.add(poseFor(addDays('2026-12-07', i)).id);
   assert.equal(seen.size, POSES.length);
   assert.notEqual(poseFor('2026-12-07').id, poseFor('2026-12-08').id);
   assert.ok(POSES.length >= 20);
   for (const p of POSES) {
-    assert.ok(p.steps.length >= 2 && p.breaths >= 3 && p.breaths <= 5, p.id);
-    for (const f of [p.fig, p.alt].filter(Boolean)) {
-      const svg = figureSvg(f, { mirror: true });
-      assert.ok(!/NaN|undefined/.test(svg), p.id);
+    assert.ok(p.steps.length >= 2 && p.steps.length <= 4, p.id);
+    assert.ok(p.breaths >= 3 && p.breaths <= 5, p.id);
+    const frames = p.steps.map((s) => s.f);
+    const bf = breathFrames(p);
+    if (bf) frames.push(bf.in, bf.out);
+    p.steps.forEach((s, i) => {
+      assert.ok(s.say.length > 5, p.id);
+      const svg = kidSvg(s.f, { prev: i ? p.steps[i - 1].f : null, mirror: true });
+      assert.ok(svg.startsWith('<svg') && !/NaN|undefined/.test(svg), `${p.id} step ${i + 1}`);
+    });
+    for (const f of frames) {
+      const j = joints(f);
+      // Hands and feet stay on or above the mat, inside the picture.
+      for (const q of [j.armA[2], j.armB[2], j.legA[2], j.legB[2], j.legA[1], j.legB[1]]) {
+        assert.ok(q[1] <= 261 && q[0] >= 10 && q[0] <= 290, `${p.id}: ${q}`);
+      }
+      assert.ok(j.head[1] + 20 <= 266, `${p.id} head`);
     }
+    // Half-way between two steps is still a whole picture.
+    const mid = blendFrames(p.steps[0].f, holdFrame(p), 0.5);
+    assert.ok(!/NaN/.test(kidSvg(mid)), p.id);
   }
+  assert.ok(breathFrames(POSES.find((p) => p.id === 'catcow')));
+  assert.equal(breathFrames(POSES.find((p) => p.id === 'mountain')), null);
   // Nothing unsafe for small children.
   assert.ok(!POSES.some((p) => /headstand|shoulder ?stand|wheel/i.test(p.name)));
 });

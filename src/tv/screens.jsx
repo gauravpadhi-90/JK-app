@@ -2,8 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { startPairing } from '../store/api.js';
 import { fmtTime } from '../lib/dates.js';
 import { isTicked, screensOffFor, isFamilyDay, currentVerse, practiceDone } from '../lib/plan.js';
-import { poseFor } from '../lib/yoga.js';
-import { poseFigure } from './Yoga.jsx';
+import { poseFor, holdFrame } from '../lib/yoga.js';
+import { kidSvg, kidLook } from '../lib/kidFigure.js';
 import { speak } from '../lib/speech.js';
 import { useBack, useAutoFocus } from './focus.js';
 import { errorHint } from '../lib/errors.js';
@@ -154,7 +154,7 @@ export function Locked({ kid, tasks, day, clock, onBack, onYoga }) {
                 onClick={() => !done && onYoga()}
               >
                 {done && <div class="tick">✓</div>}
-                <div class="fig" dangerouslySetInnerHTML={{ __html: poseFigure(pose, kid) }} />
+                <div class="fig" dangerouslySetInnerHTML={{ __html: kidSvg(holdFrame(pose), { ...kidLook(kid), label: pose.name }) }} />
                 <div class="lb">{done ? 'Yoga done!' : `Yoga: ${pose.name}`}</div>
                 {!done && <div class="go">▶ Press OK to start</div>}
               </button>

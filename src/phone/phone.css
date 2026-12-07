@@ -1020,19 +1020,22 @@ body.phone-body {
   margin: 4px 0 8px;
 }
 
-.pose-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+.pose-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.pose-step {
+  background: #fff6ea;
+  border-radius: 14px;
+  overflow: hidden;
 }
 
 .pose-fig {
-  width: 112px;
-  height: 112px;
-  flex: none;
-  border-radius: 16px;
-  background: #fff6ea;
-  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1 / 1;
 }
 
 .pose-fig svg {
@@ -1041,13 +1044,29 @@ body.phone-body {
   display: block;
 }
 
-.pose-steps,
+.ps-text {
+  font-size: 12.5px;
+  line-height: 1.25;
+  padding: 0 8px 8px;
+}
+
+.ps-text b {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ff7a59;
+  color: #fff;
+  font-size: 11px;
+  margin-right: 3px;
+}
+
 .ex-list {
   margin: 0;
   padding-left: 18px;
 }
 
-.pose-steps li,
 .ex-list li {
   margin: 3px 0;
 }

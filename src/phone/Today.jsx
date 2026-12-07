@@ -16,7 +16,8 @@ import {
   whenLabel,
 } from '../lib/plan.js';
 import { exercisesFor, meditationFor, solveFor, habitFor, drawingFor, familyActivityFor } from '../lib/daily.js';
-import { poseFor, figureSvg } from '../lib/yoga.js';
+import { poseFor } from '../lib/yoga.js';
+import { kidSvg } from '../lib/kidFigure.js';
 import { worksheetSvg } from '../lib/worksheet.js';
 import { tick, addExtraMinutes, markPractice, clearPractice, markVerseLearned } from '../store/api.js';
 import { Avatar, toast } from './ui.jsx';
@@ -110,17 +111,19 @@ function DayPlan({ family, date, onPrint }) {
       )}
       {due('yoga') && (
         <PlanItem emoji="🧘" title={`Yoga pose: ${pose.name}`} when="on the TV" line={`${pose.breaths} slow breaths, ${pose.sides ? 'each side' : 'two times'}. Then three exercises.`}>
-          <div class="pose-row">
-            <div class="pose-fig" dangerouslySetInnerHTML={{ __html: figureSvg(pose.fig, { color: '#ff7a59', back: '#a94a33', label: pose.name }) }} />
-            <ol class="pose-steps">
-              {pose.steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ol>
+          <div class="pose-grid">
+            {pose.steps.map((st, i) => (
+              <div class="pose-step" key={i}>
+                <div class="pose-fig" dangerouslySetInnerHTML={{ __html: kidSvg(st.f, { color: '#ff7a59', prev: i ? pose.steps[i - 1].f : null, label: `Step ${i + 1}` }) }} />
+                <div class="ps-text">
+                  <b>{i + 1}</b> {st.say}
+                </div>
+              </div>
+            ))}
           </div>
           <p class="muted">
-            {pose.sanskrit}. On her TV, press OK on the yoga card: the TV shows the pose, says the steps and counts the breaths, then ticks it by itself. If both girls do it
-            together, press the 👭 button with her sister's name, and it counts for both.
+            {pose.sanskrit}. Grey shows where she was; the arrows show what moves. On her TV, press OK on the yoga card: the girl on the screen shows each step, waits for her
+            to copy it, counts the breaths, and ticks yoga when she finishes. If both girls do it together, press the 👭 button with her sister's name, and it counts for both.
           </p>
           <p>
             <b>Then three exercises:</b>
